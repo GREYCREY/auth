@@ -15,8 +15,12 @@ export class InternalAccountService {
     private readonly httpService: HttpService,
   ) {}
 
+  private get usersUrl(): string {
+    return `${this.config.get('ACCOUNT_URL')}/api/account/user`;
+  }
+
   async verification(params: VerificationParams): Promise<boolean> {
-    const url = `${this.config.get('ACCOUNT_URL')}/api/account/user/verification`;
+    const url = `${this.usersUrl}/verification`;
 
     const res = await this.httpService.axiosRef.get(url, {
       params,
@@ -28,7 +32,7 @@ export class InternalAccountService {
   async GetUsersByFilter(
     params: GetUsersByFiltersParam,
   ): Promise<GetUsersResponse> {
-    const url = `${this.config.get('ACCOUNT_URL')}` + `/api/account/user`;
+    const url = this.usersUrl;
     const res = await this.httpService.axiosRef.get(url, {
       params,
       paramsSerializer: {

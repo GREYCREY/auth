@@ -32,36 +32,20 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    let userId = await this.redis.get(params.login);
+    const { login } = params;
+    return this.issueTokens(login, await this.resolveUserId(login));
+  }
 
-    if (!userId) {
-      const users =
-        await this.accountServiceInternal.GetUsersByFilter({
-          logins: [params.login],
-        });
-      userId = users.items[0].userId;
+  private async resolveUserId(login: string): Promise<string> {
+    const cached = await this.redis.get(login);
+    if (cached) return cached;
 
-      await this.redis.set(params.login, userId);
-    }
-
-    const payload = { login: params.login, userId };
-    
-    const access = this.jwtService.sign(payload, {
-      secret: this.config.get('JWT_ACCESS_SECRET'),
-      algorithm: this.config.get('JWT_ALG'),
-      expiresIn: this.config.get('JWT_ACCESS_EXP'),
+    const { items } = await this.accountServiceInternal.GetUsersByFilter({
+      logins: [login],
     });
-    
-    const refresh = this.jwtService.sign(payload, {
-      secret: this.config.get('JWT_REFRESH_SECRET'),
-      algorithm: this.config.get('JWT_ALG'),
-      expiresIn: this.config.get('JWT_REFRESH_EXP'),
-    });
-
-    return {
-      access,
-      refresh,
-    };
+    const { userId } = items[0];
+    await this.redis.set(login, userId);
+    return userId;
   }
 
   async refreshToken(params: RefreshJwtDto): Promise<JwtDto> {
@@ -89,7 +73,12 @@ export class AuthService {
       throw new NotFoundException('user not found');
     }
 
-    const payload = { login: users[0].login, userId: users[0].userId };
+    const { login, userId } = users[0];
+    return this.issueTokens(login, userId);
+  }
+
+  private issueTokens(login: string, userId: string): JwtDto {
+    const payload = { login, userId };
     const access = this.jwtService.sign(payload, {
       secret: this.config.get('JWT_ACCESS_SECRET'),
       algorithm: this.config.get('JWT_ALG'),
